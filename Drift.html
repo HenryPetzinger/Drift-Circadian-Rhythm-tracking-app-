@@ -1,0 +1,2184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0c0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Drift">
+<title>Drift — circadian reset</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ───────────────────────────────────────────────
+   DESIGN TOKENS — calm, considered, sleep-clinic
+   ─────────────────────────────────────────────── */
+:root {
+  /* Surfaces — deep ink with a warm undertone */
+  --bg:         #0a0b0e;
+  --bg-soft:    #101116;
+  --surface:    #14161c;
+  --surface-2:  #1b1e26;
+  --surface-3:  #232733;
+  --border:     #232733;
+  --border-2:   #2d3240;
+  --border-hi:  #3a4054;
+
+  /* Text — warm white, never pure */
+  --text:       #ece8df;
+  --text-2:     #9a9aa6;
+  --text-3:     #5e616e;
+  --text-4:     #3d404b;
+
+  /* Accents — dawn, dusk, sage, ember */
+  --dawn:       #7ba3c4;   /* cool morning blue */
+  --dawn-soft:  #4a6d8a;
+  --dusk:       #d4a574;   /* warm sunset amber */
+  --dusk-soft:  #8a6a4a;
+  --ember:      #c87a5f;   /* deeper warm */
+  --sage:       #8ba884;   /* success, healthy */
+  --sage-soft:  #5a7556;
+  --plum:       #9b7eb8;   /* melatonin / deep night */
+  --signal:     #e8c578;   /* gold — current action */
+
+  /* Spacing & shape */
+  --radius:     14px;
+  --radius-lg:  20px;
+  --radius-sm:  8px;
+
+  /* Type */
+  --serif:      'Fraunces', Georgia, serif;
+  --sans:       'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono:       'Geist Mono', ui-monospace, monospace;
+
+  /* Motion */
+  --ease:       cubic-bezier(0.32, 0.72, 0.18, 1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+*::selection { background: var(--dusk); color: var(--bg); }
+
+html { font-size: 16px; -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-feature-settings: 'ss01', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.005em;
+  overflow-x: hidden;
+}
+
+/* Ambient background — subtle gradient suggesting sky */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(123, 163, 196, 0.04), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(212, 165, 116, 0.025), transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ───────────────────────────────────────────────
+   LAYOUT
+   ─────────────────────────────────────────────── */
+.app {
+  position: relative;
+  z-index: 1;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 7rem;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+@media (min-width: 768px) {
+  .app { padding: 3rem 2rem 7rem; }
+}
+
+/* ───────────────────────────────────────────────
+   HEADER
+   ─────────────────────────────────────────────── */
+.brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 2.5rem;
+}
+.brand-mark {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: 22px;
+  font-variation-settings: 'opsz' 144;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.brand-mark::before {
+  content: '◐';
+  margin-right: 8px;
+  color: var(--dusk);
+  font-size: 16px;
+  display: inline-block;
+  transform: translateY(-1px);
+}
+.brand-date {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* ───────────────────────────────────────────────
+   SCREEN ROUTING
+   ─────────────────────────────────────────────── */
+.screen { display: none; animation: fade 0.4s var(--ease); }
+.screen.active { display: block; }
+@keyframes fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ───────────────────────────────────────────────
+   TYPOGRAPHY
+   ─────────────────────────────────────────────── */
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 0.75rem;
+}
+.h-display {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-variation-settings: 'opsz' 144;
+  font-size: clamp(34px, 7vw, 48px);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  margin-bottom: 0.5rem;
+}
+.h-display em {
+  font-style: italic;
+  font-variation-settings: 'opsz' 144;
+  color: var(--dusk);
+  font-weight: 400;
+}
+.h-sub {
+  font-size: 15px;
+  color: var(--text-2);
+  margin-bottom: 2rem;
+  line-height: 1.5;
+  max-width: 42ch;
+}
+.section-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 22px;
+  letter-spacing: -0.015em;
+  margin-bottom: 1rem;
+}
+
+/* ───────────────────────────────────────────────
+   CARDS
+   ─────────────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+  transition: border-color 0.2s var(--ease);
+}
+.card-hero {
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  border-color: var(--border-2);
+  padding: 1.75rem;
+  position: relative;
+  overflow: hidden;
+}
+.card-hero::before {
+  content: '';
+  position: absolute;
+  top: -30%;
+  right: -20%;
+  width: 70%;
+  height: 70%;
+  background: radial-gradient(circle, rgba(232, 197, 120, 0.06), transparent 70%);
+  pointer-events: none;
+}
+
+/* ───────────────────────────────────────────────
+   FORMS
+   ─────────────────────────────────────────────── */
+label.field-label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 0.5rem;
+}
+input[type=time], input[type=number], select {
+  width: 100%;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  padding: 0.875rem 1rem;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 17px;
+  font-weight: 500;
+  outline: none;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+  color-scheme: dark;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input[type=time]:focus, input[type=number]:focus, select:focus {
+  border-color: var(--dawn);
+  background: var(--surface-2);
+}
+
+/* Steppers for sleep hours / shift speed */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  padding: 0.375rem;
+  width: 100%;
+}
+.stepper-val {
+  flex: 1;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.stepper-btn {
+  width: 36px;
+  height: 36px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 400;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s, transform 0.08s;
+  font-family: var(--sans);
+  line-height: 1;
+  padding: 0;
+}
+.stepper-btn:hover { background: var(--surface-3); }
+.stepper-btn:active { transform: scale(0.94); }
+
+/* Buttons */
+.btn {
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  padding: 0.75rem 1.25rem;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.08s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.btn:hover { background: var(--surface-2); border-color: var(--border-hi); }
+.btn:active { transform: scale(0.985); }
+.btn-primary {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+  font-weight: 500;
+}
+.btn-primary:hover { background: #fff; border-color: #fff; }
+.btn-ghost { border-color: transparent; color: var(--text-2); }
+.btn-ghost:hover { color: var(--text); background: transparent; }
+.btn-block { width: 100%; }
+.btn-sm { padding: 0.5rem 0.875rem; font-size: 13px; }
+
+/* Segmented control */
+.seg {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 4px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  padding: 4px;
+}
+.seg-item {
+  background: transparent;
+  border: none;
+  color: var(--text-2);
+  padding: 0.625rem 0.5rem;
+  border-radius: calc(var(--radius) - 4px);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.seg-item:hover { color: var(--text); }
+.seg-item.active {
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: 0 1px 0 var(--border-hi);
+}
+.seg-item .seg-sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-3);
+  letter-spacing: 0.04em;
+}
+
+/* ───────────────────────────────────────────────
+   NOW / HERO BLOCK
+   ─────────────────────────────────────────────── */
+.now-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+.now-eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--signal);
+}
+.now-msg {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-variation-settings: 'opsz' 144;
+  font-size: clamp(22px, 4.5vw, 28px);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.now-sub {
+  font-size: 14px;
+  color: var(--text-2);
+  line-height: 1.5;
+  margin-top: 0.625rem;
+  max-width: 50ch;
+}
+
+.next-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-top: 1.5rem;
+}
+.next-cell {
+  background: var(--surface);
+  padding: 1rem 1.125rem;
+}
+.next-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 0.375rem;
+}
+.next-val {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-variation-settings: 'opsz' 144;
+  font-size: 24px;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  line-height: 1.1;
+}
+.next-aux {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-3);
+  margin-top: 0.25rem;
+  letter-spacing: 0.02em;
+}
+
+/* ───────────────────────────────────────────────
+   PROTOCOL TIMELINE — today's actions
+   ─────────────────────────────────────────────── */
+.protocol {
+  margin-top: 1.25rem;
+}
+.protocol-item {
+  display: grid;
+  grid-template-columns: 70px 1fr auto;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+.protocol-item:last-child { border-bottom: none; }
+
+.protocol-item::before {
+  content: '';
+  position: absolute;
+  left: 70px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+  margin-left: -10px;
+}
+.protocol-item:first-child::before { top: 50%; }
+.protocol-item:last-child::before { bottom: 50%; }
+
+.protocol-time {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+  letter-spacing: 0.01em;
+  padding-top: 2px;
+}
+.protocol-body {
+  position: relative;
+  padding-left: 0.5rem;
+}
+.protocol-dot {
+  position: absolute;
+  left: -15px;
+  top: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  border: 2px solid var(--bg);
+  z-index: 1;
+}
+.protocol-action {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+  margin-bottom: 0.25rem;
+  letter-spacing: -0.005em;
+}
+.protocol-note {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.protocol-tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding-top: 4px;
+  color: var(--text-3);
+}
+
+/* Dot color variations */
+.dot-wake { background: var(--dawn); border-color: var(--dawn); box-shadow: 0 0 0 4px rgba(123,163,196,0.12); }
+.dot-light { background: var(--dusk); border-color: var(--dusk); }
+.dot-caffeine { background: var(--ember); border-color: var(--ember); }
+.dot-meal { background: var(--sage); border-color: var(--sage); }
+.dot-dim { background: var(--plum); border-color: var(--plum); }
+.dot-bed { background: var(--dawn); border-color: var(--dawn); box-shadow: 0 0 0 4px rgba(123,163,196,0.12); }
+.dot-melatonin { background: var(--plum); border-color: var(--plum); }
+
+/* Highlight current/upcoming */
+.protocol-item.current .protocol-dot {
+  background: var(--signal);
+  border-color: var(--signal);
+  box-shadow: 0 0 0 5px rgba(232,197,120,0.15);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+.protocol-item.current .protocol-action { color: var(--signal); }
+.protocol-item.past { opacity: 0.42; }
+.protocol-item.past .protocol-action { font-weight: 400; }
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 5px rgba(232,197,120,0.15); }
+  50%      { box-shadow: 0 0 0 9px rgba(232,197,120,0.05); }
+}
+
+/* ───────────────────────────────────────────────
+   CIRCADIAN CLOCK VISUAL
+   ─────────────────────────────────────────────── */
+.clock-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 0.5rem 0 1.5rem;
+}
+.clock-svg {
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  display: block;
+}
+
+/* ───────────────────────────────────────────────
+   LOG / STATS
+   ─────────────────────────────────────────────── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.625rem;
+  margin-bottom: 1rem;
+}
+.stat-cell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 0.875rem;
+}
+.stat-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-3);
+  margin-bottom: 0.5rem;
+}
+.stat-value {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-variation-settings: 'opsz' 144;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+.stat-value-sm {
+  font-size: 14px;
+  font-family: var(--mono);
+  color: var(--text-2);
+  margin-top: 4px;
+  font-weight: 400;
+}
+
+.log-list { margin-top: 0.5rem; }
+.log-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+  align-items: center;
+}
+.log-item:last-child { border-bottom: none; }
+.log-date {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 0.25rem;
+}
+.log-time {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+.log-dur {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 0.25rem;
+}
+.log-pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+.pill-sage { background: rgba(139,168,132,0.12); color: var(--sage); }
+.pill-ember { background: rgba(200,122,95,0.12); color: var(--ember); }
+.pill-muted { background: var(--surface-2); color: var(--text-3); }
+
+/* ───────────────────────────────────────────────
+   TRAJECTORY GRAPH
+   ─────────────────────────────────────────────── */
+.traj-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem 1.25rem 1.25rem;
+  margin-bottom: 1rem;
+}
+.traj-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin: 0.5rem 0;
+}
+.traj-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.traj-headline {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+.traj-headline em {
+  font-style: italic;
+  color: var(--dusk);
+}
+.traj-status {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: 0.04em;
+}
+
+/* Day-by-day list */
+.day-list { margin-top: 1.5rem; }
+.day-row {
+  display: grid;
+  grid-template-columns: 50px 1fr 1fr;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.day-row:last-child { border-bottom: none; }
+.day-num {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.day-num strong {
+  display: block;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 18px;
+  color: var(--text);
+  margin-top: 2px;
+  font-variation-settings: 'opsz' 144;
+}
+.day-bedtime, .day-waketime {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.day-cell-lbl {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-4);
+}
+.day-cell-val {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+.day-row.is-today {
+  background: linear-gradient(90deg, rgba(232,197,120,0.04), transparent);
+  border-radius: var(--radius);
+  padding: 0.75rem 0.875rem;
+  margin: 0 -0.875rem;
+}
+.day-row.is-today .day-num strong { color: var(--signal); }
+.day-row.is-goal .day-cell-val { color: var(--sage); }
+
+/* ───────────────────────────────────────────────
+   SCIENCE CARDS
+   ─────────────────────────────────────────────── */
+.sci-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 0.875rem;
+}
+.sci-tags { margin-bottom: 0.75rem; }
+.sci-tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text-3);
+  margin-right: 4px;
+  margin-bottom: 4px;
+}
+.sci-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  margin-bottom: 0.75rem;
+}
+.sci-title em { font-style: italic; color: var(--dusk); }
+.sci-body { font-size: 14px; line-height: 1.65; color: var(--text-2); margin-bottom: 0.5rem; }
+.sci-body:last-of-type { margin-bottom: 0.75rem; }
+.sci-body strong { color: var(--text); font-weight: 500; }
+.sci-source {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+/* ───────────────────────────────────────────────
+   TAB BAR
+   ─────────────────────────────────────────────── */
+.tabbar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: rgba(10, 11, 14, 0.85);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 50;
+}
+.tabbar-inner {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+}
+.tab {
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--text-3);
+  padding: 0.875rem 0.5rem 0.75rem;
+  cursor: pointer;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: color 0.15s var(--ease);
+  position: relative;
+}
+.tab svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+.tab.active { color: var(--text); }
+.tab.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 1.5px;
+  background: var(--dusk);
+  border-radius: 2px;
+}
+
+/* ───────────────────────────────────────────────
+   SETUP / ONBOARDING
+   ─────────────────────────────────────────────── */
+.setup-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.setup-row { margin-bottom: 1.25rem; }
+.setup-help {
+  font-size: 12px;
+  color: var(--text-3);
+  margin-top: 0.5rem;
+  line-height: 1.5;
+}
+
+/* ───────────────────────────────────────────────
+   ENERGY CURVE
+   ─────────────────────────────────────────────── */
+.energy-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem 1rem 1rem;
+  margin-bottom: 1rem;
+}
+.energy-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.5rem;
+  padding: 0 0.25rem;
+}
+.energy-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+.energy-now {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--signal);
+  letter-spacing: 0.05em;
+}
+.energy-svg { width: 100%; height: auto; display: block; margin-top: 0.5rem; }
+.energy-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  padding: 0.5rem 0.25rem 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+.energy-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.energy-legend-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+/* ───────────────────────────────────────────────
+   TOAST + EMPTY STATES
+   ─────────────────────────────────────────────── */
+.toast {
+  position: fixed;
+  bottom: 6rem;
+  left: 50%;
+  transform: translateX(-50%) translateY(8px);
+  background: var(--surface-3);
+  color: var(--text);
+  border: 1px solid var(--border-hi);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 0.625rem 1.25rem;
+  border-radius: 999px;
+  opacity: 0;
+  transition: opacity 0.25s var(--ease), transform 0.25s var(--ease);
+  pointer-events: none;
+  z-index: 200;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.empty {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.empty-icon {
+  font-family: var(--serif);
+  font-size: 36px;
+  color: var(--text-4);
+  margin-bottom: 0.5rem;
+  font-style: italic;
+}
+
+/* Reset row */
+.danger-row {
+  margin-top: 1.5rem;
+  text-align: center;
+}
+.danger-btn {
+  color: var(--ember);
+  border-color: transparent;
+  font-size: 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-family: var(--sans);
+  letter-spacing: 0.02em;
+}
+.danger-btn:hover { background: rgba(200,122,95,0.08); }
+
+/* ───────────────────────────────────────────────
+   UTILITIES
+   ─────────────────────────────────────────────── */
+.row-flex { display: flex; align-items: center; gap: 0.625rem; }
+.row-space { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.mt-1 { margin-top: 0.5rem; }
+.mt-2 { margin-top: 1rem; }
+.mt-3 { margin-top: 1.5rem; }
+.mb-0 { margin-bottom: 0; }
+.text-muted { color: var(--text-2); }
+.text-small { font-size: 13px; }
+
+/* Quote / aphorism */
+.aphorism {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 300;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-3);
+  padding: 0.75rem 0 0;
+  border-top: 1px solid var(--border);
+  margin-top: 1rem;
+}
+.aphorism::before { content: '— '; }
+
+/* Inline shift speed pill */
+.shift-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-2);
+  background: var(--surface-2);
+  padding: 4px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+
+/* Responsive tweaks */
+@media (max-width: 380px) {
+  .next-val { font-size: 20px; }
+  .h-display { font-size: 30px; }
+  .protocol-item { grid-template-columns: 60px 1fr auto; gap: 0.625rem; }
+  .setup-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <!-- HEADER ─────────────────────────────────────── -->
+  <header class="brand">
+    <h1 class="brand-mark">Drift</h1>
+    <span class="brand-date" id="brand-date">—</span>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════
+       SCREEN 1 · ONBOARDING
+       ═══════════════════════════════════════════════ -->
+  <section id="scr-setup" class="screen">
+    <p class="eyebrow">Begin</p>
+    <h2 class="h-display">A gentle return<br>to your natural <em>rhythm</em>.</h2>
+    <p class="h-sub">Tell Drift the schedule you want. Each morning, log when you actually fell asleep — and Drift will pull your clock back into alignment, one window at a time.</p>
+
+    <div class="card">
+      <div class="setup-row">
+        <label class="field-label">Goal wake time</label>
+        <input type="time" id="setup-wake" value="07:30">
+        <p class="setup-help">Wake time is your strongest anchor. Pick the time you genuinely want to be up — not a stretch goal.</p>
+      </div>
+
+      <div class="setup-row">
+        <label class="field-label">Hours of sleep you need</label>
+        <div class="stepper">
+          <button class="stepper-btn" id="setup-sleep-minus">−</button>
+          <div class="stepper-val" id="setup-sleep-val">8h 00m</div>
+          <button class="stepper-btn" id="setup-sleep-plus">+</button>
+        </div>
+        <p class="setup-help">Adjust in 5-minute steps. Most adults need 7.5–9 hours.</p>
+      </div>
+
+      <div class="setup-row">
+        <label class="field-label">Shift speed (per night)</label>
+        <div class="seg" id="setup-shift">
+          <button class="seg-item" data-shift="15">Gentle<span class="seg-sub">15 min</span></button>
+          <button class="seg-item active" data-shift="30">Moderate<span class="seg-sub">30 min</span></button>
+          <button class="seg-item" data-shift="45">Brisk<span class="seg-sub">45 min</span></button>
+          <button class="seg-item" data-shift="60">Fast<span class="seg-sub">1 hr</span></button>
+        </div>
+        <p class="setup-help">Clinical research advances safely up to ~1 hour per night. Faster shifts work but feel rougher.</p>
+      </div>
+
+      <button class="btn btn-primary btn-block" id="setup-go">Continue →</button>
+    </div>
+
+    <p class="aphorism">Light is the lever. Wake time is the anchor. Everything else is a refinement.</p>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════════════
+       SCREEN 2 · TODAY
+       ═══════════════════════════════════════════════ -->
+  <section id="scr-today" class="screen">
+
+    <!-- Log-prompt state (no entry yet for today) -->
+    <div id="today-log" style="display:none;">
+      <p class="eyebrow" id="today-eyebrow">Night 1 · Today</p>
+      <h2 class="h-display">How did <em>last night</em> end?</h2>
+      <p class="h-sub">Enter when you actually fell asleep — even if it was late. Drift uses last night to plan today, not a pre-baked schedule.</p>
+
+      <div class="card">
+        <div class="setup-row">
+          <label class="field-label">I fell asleep around</label>
+          <input type="time" id="log-fell" value="02:00">
+        </div>
+        <div class="setup-row">
+          <label class="field-label">I woke up around</label>
+          <input type="time" id="log-woke" value="10:00">
+          <p class="setup-help">Both are estimates — close enough is fine.</p>
+        </div>
+        <button class="btn btn-primary btn-block" id="log-submit">Generate today's plan →</button>
+      </div>
+    </div>
+
+    <!-- Active plan state -->
+    <div id="today-plan" style="display:none;">
+      <p class="eyebrow" id="plan-eyebrow">Night 1 of your reset</p>
+      <h2 class="h-display" id="plan-headline">Tonight, asleep by <em>11:30 PM</em>.</h2>
+      <p class="h-sub" id="plan-sub">Wake at 7:30 AM. That's <strong>—</strong> earlier than yesterday. Light tomorrow morning does most of the work.</p>
+
+      <!-- Hero "now" -->
+      <div class="card card-hero">
+        <div class="now-row">
+          <span class="now-eyebrow" id="now-eyebrow">RIGHT NOW</span>
+        </div>
+        <p class="now-msg" id="now-msg">—</p>
+        <p class="now-sub" id="now-sub">—</p>
+
+        <div class="next-grid">
+          <div class="next-cell">
+            <div class="next-label">Tonight, bed</div>
+            <div class="next-val" id="hero-bed">—</div>
+            <div class="next-aux" id="hero-bed-in">—</div>
+          </div>
+          <div class="next-cell">
+            <div class="next-label">Tomorrow, wake</div>
+            <div class="next-val" id="hero-wake">—</div>
+            <div class="next-aux" id="hero-wake-aux">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Energy curve -->
+      <div class="energy-wrap">
+        <div class="energy-header">
+          <span class="energy-title">Your energy today</span>
+          <span class="energy-now" id="energy-now-lbl">—</span>
+        </div>
+        <svg id="energy-svg" class="energy-svg" viewBox="0 0 540 200" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="energy-legend" id="energy-legend"></div>
+      </div>
+
+      <!-- Today's protocol -->
+      <h3 class="section-title" style="margin-top:2rem;">Today's protocol</h3>
+      <div class="card">
+        <div class="protocol" id="protocol-list"></div>
+      </div>
+
+      <div class="danger-row">
+        <button class="btn-ghost btn btn-sm" id="re-log-btn">Re-enter last night's sleep</button>
+      </div>
+    </div>
+
+  </section>
+
+
+  <!-- ═══════════════════════════════════════════════
+       SCREEN 3 · TRAJECTORY
+       ═══════════════════════════════════════════════ -->
+  <section id="scr-trajectory" class="screen">
+    <p class="eyebrow">Trajectory</p>
+    <h2 class="h-display">From <em>where you are</em><br>to where you want to be.</h2>
+    <p class="h-sub" id="traj-sub">—</p>
+
+    <!-- Forecast graph -->
+    <div class="traj-wrap">
+      <div class="traj-meta">
+        <span class="traj-headline" id="traj-headline">—</span>
+        <span class="traj-status" id="traj-status">—</span>
+      </div>
+      <svg id="traj-svg" class="traj-svg" viewBox="0 0 540 220" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+
+    <h3 class="section-title">Night by night</h3>
+    <div class="card">
+      <div class="day-list" id="day-list"></div>
+    </div>
+
+    <h3 class="section-title" style="margin-top:2rem;">Sleep log</h3>
+    <div class="stats-grid">
+      <div class="stat-cell">
+        <div class="stat-label">Nights</div>
+        <div class="stat-value" id="stat-nights">0</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">Avg sleep</div>
+        <div class="stat-value" id="stat-avg">—</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">Sleep debt</div>
+        <div class="stat-value" id="stat-debt">0h</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="log-list" id="log-list"></div>
+    </div>
+
+    <div class="danger-row">
+      <button class="danger-btn" id="reset-all-btn">Clear all data</button>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════════════
+       SCREEN 4 · WHY (Science)
+       ═══════════════════════════════════════════════ -->
+  <section id="scr-why" class="screen">
+    <p class="eyebrow">The science</p>
+    <h2 class="h-display">Why this <em>actually</em> works.</h2>
+    <p class="h-sub">Drift's recommendations are drawn from a small set of well-replicated chronobiology findings. Here's what they are — and why timing matters more than any single intervention.</p>
+
+    <div class="sci-card">
+      <div class="sci-tags">
+        <span class="sci-tag">Huberman Lab</span><span class="sci-tag">Stanford</span>
+      </div>
+      <h3 class="sci-title">Morning light is the <em>foundation</em>.</h3>
+      <p class="sci-body">Within 30–60 minutes of waking, get outside. <strong>5–10 min on clear days, 15–20 min if overcast.</strong> Sunlight hits melanopsin cells in the retina, which signal your hypothalamus to start a ~16-hour countdown to evening melatonin release. This single act sets the daily clock.</p>
+      <p class="sci-body">No sunglasses. Windows filter too much. Combine with something you'd already do — coffee, walking, stretching.</p>
+      <p class="sci-source">Huberman Lab Ep. 84 · Hattar Lab, NIH</p>
+    </div>
+
+    <div class="sci-card">
+      <div class="sci-tags">
+        <span class="sci-tag">NASA</span><span class="sci-tag">Harvard</span>
+      </div>
+      <h3 class="sci-title">The <em>temperature minimum</em>.</h3>
+      <p class="sci-body">Your core temperature bottoms out about <strong>2 hours before your natural wake time</strong> — this is "Tmin." Light <em>after</em> Tmin shifts your clock earlier (a phase advance). Light <em>before</em> Tmin shifts it later (a phase delay).</p>
+      <p class="sci-body">Since you wake well after Tmin, morning light always works in your favor when trying to sleep earlier.</p>
+      <p class="sci-source">Dr. Steven Lockley, Harvard · NASA Fatigue Countermeasures</p>
+    </div>
+
+    <div class="sci-card">
+      <div class="sci-tags">
+        <span class="sci-tag">Huberman</span><span class="sci-tag">Adenosine</span>
+      </div>
+      <h3 class="sci-title">Why coffee <em>can wait</em>.</h3>
+      <p class="sci-body">Cortisol peaks 30–45 minutes after waking — that's your natural alertness signal. Delay caffeine <strong>90–120 minutes</strong> and let cortisol do its work first. You'll avoid the early-afternoon crash and build less caffeine tolerance.</p>
+      <p class="sci-body">Cutoff: at least <strong>8 hours before bed</strong> — preferably 10. Caffeine's half-life is ~5–6 hours, so a 3 PM coffee is still half-active at 9 PM.</p>
+      <p class="sci-source">Huberman Lab Sleep Toolkit · Adenosine Pharmacokinetics</p>
+    </div>
+
+    <div class="sci-card">
+      <div class="sci-tags">
+        <span class="sci-tag">Harvard</span><span class="sci-tag">PMC peer-reviewed</span>
+      </div>
+      <h3 class="sci-title">Melatonin is a <em>timing signal</em>, not a sedative.</h3>
+      <p class="sci-body">Low-dose melatonin (<strong>0.3–0.5 mg</strong>) taken roughly <strong>5 hours before target bedtime</strong> tells your brain evening is coming, accelerating the clock shift. Retail doses of 3–10 mg are 10–30× the physiological amount and may suppress your own production over time.</p>
+      <p class="sci-body">Optional. Morning light does the heavier lifting.</p>
+      <p class="sci-source">Crowley & Eastman, 2015 (PMC4344919) · Brigham &amp; Women's Hospital</p>
+    </div>
+
+    <div class="sci-card">
+      <div class="sci-tags">
+        <span class="sci-tag">Two-Process Model</span><span class="sci-tag">RISE Science</span>
+      </div>
+      <h3 class="sci-title">Why your energy <em>moves like that</em>.</h3>
+      <p class="sci-body">The energy curve in Drift comes from the two-process model of sleep regulation. <strong>Sleep inertia</strong> (grogginess) clears in ~90 minutes. <strong>Peak focus</strong> hits 2–4 hours after waking. The <strong>post-lunch dip</strong> at hour ~7 happens regardless of food. A <strong>second wind</strong> follows at hours 9–11, then a wind-down begins around hour 14 as melatonin rises.</p>
+      <p class="sci-source">Borbély's two-process model · RISE Science research</p>
+    </div>
+
+    <div class="sci-card">
+      <div class="sci-tags">
+        <span class="sci-tag">Behavioral</span><span class="sci-tag">Consistency</span>
+      </div>
+      <h3 class="sci-title">The wake time is the <em>anchor</em>.</h3>
+      <p class="sci-body">If you remember only one thing: your <strong>consistent wake time</strong> is the single most powerful tool for circadian alignment. Bedtimes drift; wake times are the foundation. Drift never asks you to force a bedtime — only to set a wake target and gradually pull yesterday's wake time earlier.</p>
+      <p class="sci-source">Standard clinical recommendation · AASM, Walker, Huberman</p>
+    </div>
+
+    <p class="aphorism">The body has the answers. You only need to stop overriding them.</p>
+  </section>
+
+</div>
+
+
+<!-- TAB BAR ─────────────────────────────────────── -->
+<nav class="tabbar">
+  <div class="tabbar-inner">
+    <button class="tab" data-tab="today" id="tab-today">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.6 5.6l1.4 1.4 M17 17l1.4 1.4 M5.6 18.4l1.4-1.4 M17 7l1.4-1.4" stroke-linecap="round"/></svg>
+      Today
+    </button>
+    <button class="tab" data-tab="trajectory" id="tab-trajectory">
+      <svg viewBox="0 0 24 24"><polyline points="3 17 9 11 13 15 21 7" stroke-linecap="round" stroke-linejoin="round"/><polyline points="15 7 21 7 21 13" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Trajectory
+    </button>
+    <button class="tab" data-tab="why" id="tab-why">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.5-1.5 2-2.5 3v1" stroke-linecap="round"/><circle cx="12" cy="17.5" r="0.6" fill="currentColor"/></svg>
+      Why
+    </button>
+  </div>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   DRIFT — Circadian reset application
+   Calculation engine + UI rendering
+   ═══════════════════════════════════════════════════════════ */
+
+const STORAGE_KEY = 'drift_v1';
+
+/* ── State ─────────────────────────────────────── */
+const defaultState = () => ({
+  goalWake: null,        // 'HH:MM' string
+  sleepMins: 480,        // 8h
+  shiftMin: 30,          // shift speed per night
+  startBaseline: null,   // { fell, woke } from first log entry
+  log: [],               // [{ date, fell, woke, recommendedWake, recommendedBed }]
+  todayPlan: null,       // last generated plan { ... }
+  lastPlanDate: null,    // date string we generated for
+});
+
+let state = defaultState();
+let energyTimer = null;
+let nowTimer = null;
+
+/* ── Persistence ───────────────────────────────── */
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state = { ...defaultState(), ...JSON.parse(raw) };
+  } catch (e) {}
+}
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+/* ── Time utilities ────────────────────────────── */
+const MIN_PER_DAY = 1440;
+
+// Parse 'HH:MM' to minutes-since-midnight
+function tToMin(t) {
+  if (!t || !t.includes(':')) return 0;
+  const [h, m] = t.split(':').map(Number);
+  return (h * 60 + m + MIN_PER_DAY) % MIN_PER_DAY;
+}
+// Minutes-since-midnight to 'HH:MM' (wraps)
+function minToT(m) {
+  m = ((Math.round(m) % MIN_PER_DAY) + MIN_PER_DAY) % MIN_PER_DAY;
+  const h = Math.floor(m / 60), mn = m % 60;
+  return `${String(h).padStart(2,'0')}:${String(mn).padStart(2,'0')}`;
+}
+// Display: '11:30 PM'
+function fmt(t) {
+  if (!t) return '—';
+  const [h, m] = t.split(':').map(Number);
+  const ap = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return `${h12}:${String(m).padStart(2,'0')} ${ap}`;
+}
+// Duration to display
+function fmtDur(min) {
+  const sign = min < 0 ? '-' : '';
+  min = Math.abs(min);
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  if (h === 0) return `${sign}${m}m`;
+  if (m === 0) return `${sign}${h}h`;
+  return `${sign}${h}h ${m}m`;
+}
+// "in 3h 20m" style
+function fmtUntil(min) {
+  min = Math.max(0, Math.round(min));
+  if (min < 1) return 'now';
+  if (min < 60) return `in ${min} min`;
+  const h = Math.floor(min / 60), m = min % 60;
+  if (m === 0) return `in ${h} hr`;
+  return `in ${h}h ${m}m`;
+}
+// Get smallest difference between two times (advance vs delay)
+// Returns { offset: 0-720, direction: 'advance'|'delay' }
+function timeDiff(fromMin, toMin) {
+  // How much do we need to move 'from' to reach 'to'?
+  // Advance = move earlier (subtract). Delay = move later (add).
+  let advance = (fromMin - toMin + MIN_PER_DAY) % MIN_PER_DAY;
+  let delay = (toMin - fromMin + MIN_PER_DAY) % MIN_PER_DAY;
+  if (advance <= delay) return { offset: advance, direction: 'advance' };
+  return { offset: delay, direction: 'delay' };
+}
+// Compute actual sleep duration from fell→woke
+function sleepDuration(fellT, wokeT) {
+  const fm = tToMin(fellT), wm = tToMin(wokeT);
+  let d = wm - fm;
+  if (d <= 0) d += MIN_PER_DAY;
+  return d;
+}
+// Date string for storage
+function todayStamp() {
+  return new Date().toISOString().slice(0, 10);
+}
+function todayDisplay() {
+  return new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+}
+function todayShort() {
+  return new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CALCULATION ENGINE — the actual chronobiology
+   ═══════════════════════════════════════════════════════════ */
+/*
+ Inputs:
+   goalWake       : 'HH:MM' target wake
+   sleepMins      : desired sleep duration in minutes
+   shiftMin       : night-over-night advance amount
+   lastFell       : 'HH:MM' user actually fell asleep last night
+   lastWoke       : 'HH:MM' user actually woke up this morning
+
+ Outputs:
+   recommendedWake     : 'HH:MM' wake time for tomorrow morning
+   recommendedBed      : 'HH:MM' bedtime tonight
+   tMin                : 'HH:MM' temperature minimum
+   actions             : [{ key, time, action, note, dotClass, tag }]
+   daysToGoal          : number of remaining nights at this pace
+   shiftThisNight      : minutes shifted from baseline tonight
+*/
+function generatePlan(lastFell, lastWoke) {
+  const goalWakeM = tToMin(state.goalWake);
+  const sleep = state.sleepMins;
+  const shift = state.shiftMin;
+  const lastWokeM = tToMin(lastWoke);
+
+  // How far is current wake from goal? (advance direction = sleep earlier)
+  const diff = timeDiff(lastWokeM, goalWakeM);
+  // We only "advance" — if user is closer by delaying, we'd still recommend the advance route
+  // unless they're already past goal in the advance direction (offset==0)
+  const offset = diff.direction === 'advance' ? diff.offset : (MIN_PER_DAY - diff.offset) % MIN_PER_DAY;
+
+  // Tonight's nudge: shift earlier by 'shift', but never past goal
+  const nudge = Math.min(shift, offset);
+  let recWakeM = ((lastWokeM - nudge) + MIN_PER_DAY) % MIN_PER_DAY;
+
+  // Safety: if user already at/past goal, hold at goal
+  const remainingFromRec = timeDiff(recWakeM, goalWakeM);
+  if (remainingFromRec.direction === 'delay' || (remainingFromRec.direction === 'advance' && remainingFromRec.offset < 5)) {
+    recWakeM = goalWakeM;
+  }
+
+  const recWake = minToT(recWakeM);
+  const recBedM = (recWakeM - sleep + MIN_PER_DAY) % MIN_PER_DAY;
+  const recBed = minToT(recBedM);
+  const tMinM = (recWakeM - 120 + MIN_PER_DAY) % MIN_PER_DAY;
+  const tMin = minToT(tMinM);
+
+  // Days remaining to hit goal at this pace
+  const remOffset = timeDiff(recWakeM, goalWakeM);
+  const daysToGoal = remOffset.direction === 'advance' && remOffset.offset > 0
+    ? Math.ceil(remOffset.offset / shift)
+    : 0;
+
+  // Today's protocol — full day from this morning's wake → tonight's bed
+  // We anchor "today" to lastWoke (already happened) and tonight's bed
+  // For morning activities tomorrow, we use recWake
+  const actions = buildActions(recWakeM, recBedM, sleep);
+
+  return {
+    recommendedWake: recWake,
+    recommendedBed: recBed,
+    tMin,
+    lastFell, lastWoke,
+    shiftThisNight: nudge,
+    offsetRemaining: remOffset.offset,
+    daysToGoal,
+    actions,
+  };
+}
+
+/* Build the daily action timeline.
+   We use today's wake (lastWoke - already past) for morning actions,
+   and recommended bed (tonight) for evening actions. */
+function buildActions(recWakeM, recBedM, sleep) {
+  const wakeM = tToMin(state.todayPlan?.lastWoke || state.log[0]?.woke || minToT(recWakeM));
+  const bedM = recBedM;
+
+  // Morning protocol — anchored to today's actual wake
+  // Evening protocol — anchored to tonight's recommended bedtime
+  // Tomorrow's wake — anchored to recWake
+
+  const dimLightsM = (bedM - 120 + MIN_PER_DAY) % MIN_PER_DAY;
+  const windDownM = (bedM - 60 + MIN_PER_DAY) % MIN_PER_DAY;
+  const lastMealM = (bedM - 180 + MIN_PER_DAY) % MIN_PER_DAY;
+  const exerciseCapM = (bedM - 240 + MIN_PER_DAY) % MIN_PER_DAY;
+  const melatoninM = (bedM - 300 + MIN_PER_DAY) % MIN_PER_DAY;
+  const caffeineCutoffM = (bedM - 540 + MIN_PER_DAY) % MIN_PER_DAY; // 9 hrs before
+  const firstCoffeeM = (wakeM + 90) % MIN_PER_DAY;
+  const lightEndM = (wakeM + 20) % MIN_PER_DAY;
+
+  // Order matters for visual timeline — sort by time-since-wake
+  const items = [
+    { key:'wake',       time: wakeM,            action:'Wake — anchor today',
+      note:'Up at the same time. Bedrooms stay dark; reach for the light source you control.', dot:'dot-wake', tag:'ANCHOR' },
+    { key:'light',      time: wakeM,            action:'Get outside light',
+      note:'10–20 minutes, no sunglasses. Window glass filters too much — outside is the standard. Eyes anywhere but the sun.', dot:'dot-light', tag:'LIGHT' },
+    { key:'coffee-on',  time: firstCoffeeM,     action:'First coffee earliest now',
+      note:'Cortisol has peaked. Caffeine on top of that creates the crash you\'re trying to avoid.', dot:'dot-caffeine', tag:'CAFFEINE' },
+    { key:'coffee-off', time: caffeineCutoffM,  action:'Last caffeine of the day',
+      note:'9 hours before bed. Half-life of 5–6 hours means anything later interferes with sleep onset.', dot:'dot-caffeine', tag:'CAFFEINE' },
+    { key:'exercise',   time: exerciseCapM,     action:'Last hard workout',
+      note:'Intense exercise raises core temperature for hours. Done by now leaves time to cool down.', dot:'dot-meal', tag:'BODY' },
+    { key:'meal',       time: lastMealM,        action:'Last meal',
+      note:'3 hours of digestion before sleep. Late food keeps the metabolism elevated and disrupts deep sleep.', dot:'dot-meal', tag:'FOOD' },
+    { key:'melatonin',  time: melatoninM,       action:'Optional: 0.3–0.5 mg melatonin',
+      note:'Low dose, 5 hours before bed. A timing cue, not a sedative. Skip if morning light is doing the work.', dot:'dot-melatonin', tag:'OPTIONAL' },
+    { key:'dim',        time: dimLightsM,       action:'Dim every light',
+      note:'Switch off overheads. Lamps only. Bright light past this point cancels melatonin and resets the clock.', dot:'dot-dim', tag:'LIGHT' },
+    { key:'winddown',   time: windDownM,        action:'Wind down begins',
+      note:'No screens, no email, no problems. Read on paper, breathe slowly, lower the room temperature.', dot:'dot-dim', tag:'PRE-SLEEP' },
+    { key:'bed',        time: bedM,             action:'Lights off — tonight\'s target',
+      note:'Bedroom 65–68°F if you can. The earlier you do this consistently, the faster your clock follows.', dot:'dot-bed', tag:'SLEEP' },
+  ];
+
+  // Compute minutes-since-wake for ordering (handles wrap)
+  const minsFromWake = m => (m - wakeM + MIN_PER_DAY) % MIN_PER_DAY;
+  items.sort((a, b) => minsFromWake(a.time) - minsFromWake(b.time));
+
+  return items.map(it => ({ ...it, timeStr: minToT(it.time) }));
+}
+
+/* ═══════════════════════════════════════════════════════════
+   FORECAST — full plan to goal, night by night
+   ═══════════════════════════════════════════════════════════ */
+function generateForecast(startWokeT) {
+  const goalWakeM = tToMin(state.goalWake);
+  const sleep = state.sleepMins;
+  const shift = state.shiftMin;
+  let curM = tToMin(startWokeT);
+
+  const days = [];
+  let safety = 30;
+  let n = 0;
+
+  // Day 0 = yesterday (the baseline night)
+  while (safety-- > 0) {
+    const bedM = (curM - sleep + MIN_PER_DAY) % MIN_PER_DAY;
+    days.push({
+      day: n,
+      wake: minToT(curM),
+      bed: minToT(bedM),
+      wakeM: curM,
+      bedM,
+      reached: false,
+    });
+
+    if (curM === goalWakeM && n > 0) {
+      days[days.length - 1].reached = true;
+      break;
+    }
+
+    // Calculate next night
+    const diff = timeDiff(curM, goalWakeM);
+    if (diff.direction !== 'advance' || diff.offset === 0) {
+      days[days.length - 1].reached = true;
+      break;
+    }
+    const step = Math.min(shift, diff.offset);
+    curM = (curM - step + MIN_PER_DAY) % MIN_PER_DAY;
+    n++;
+  }
+  // Add 2 maintenance days after reach
+  if (days.length && days[days.length - 1].reached) {
+    for (let i = 0; i < 2; i++) {
+      n++;
+      days.push({
+        day: n,
+        wake: minToT(goalWakeM),
+        bed: minToT((goalWakeM - sleep + MIN_PER_DAY) % MIN_PER_DAY),
+        wakeM: goalWakeM,
+        bedM: (goalWakeM - sleep + MIN_PER_DAY) % MIN_PER_DAY,
+        reached: true,
+        maintain: true,
+      });
+    }
+  }
+  return days;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   RENDERING
+   ═══════════════════════════════════════════════════════════ */
+
+function renderAll() {
+  document.getElementById('brand-date').textContent = todayShort();
+  routeScreen();
+  renderTrajectory();
+  renderLog();
+  renderWhy();
+}
+
+function routeScreen() {
+  // If not set up — show setup
+  if (!state.goalWake) {
+    showScreen('setup');
+    return;
+  }
+  // Otherwise — today (sub-state depends on whether plan exists for today)
+  showScreen(currentTab);
+  renderToday();
+}
+
+let currentTab = 'today';
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const target = name === 'setup' ? 'scr-setup' : `scr-${name}`;
+  document.getElementById(target)?.classList.add('active');
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  if (name !== 'setup') document.getElementById(`tab-${name}`)?.classList.add('active');
+}
+function switchTab(name) {
+  currentTab = name;
+  if (!state.goalWake) { showScreen('setup'); return; }
+  showScreen(name);
+  if (name === 'today') renderToday();
+  if (name === 'trajectory') renderTrajectory();
+}
+
+/* ── Setup screen ─────────────────────────────── */
+function setupSleepDisplay() {
+  document.getElementById('setup-sleep-val').textContent = fmtDur(state.sleepMins);
+}
+function bindSetup() {
+  document.getElementById('setup-sleep-minus').addEventListener('click', () => {
+    state.sleepMins = Math.max(360, state.sleepMins - 5);
+    setupSleepDisplay();
+  });
+  document.getElementById('setup-sleep-plus').addEventListener('click', () => {
+    state.sleepMins = Math.min(660, state.sleepMins + 5);
+    setupSleepDisplay();
+  });
+  document.querySelectorAll('#setup-shift .seg-item').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#setup-shift .seg-item').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      state.shiftMin = parseInt(b.dataset.shift, 10);
+    });
+  });
+  document.getElementById('setup-go').addEventListener('click', () => {
+    state.goalWake = document.getElementById('setup-wake').value;
+    if (!state.goalWake) return toast('Set a wake time');
+    save();
+    currentTab = 'today';
+    routeScreen();
+    toast('Goal set — log this morning when you\'re ready');
+  });
+  setupSleepDisplay();
+}
+
+/* ── Today screen ─────────────────────────────── */
+function hasPlanForToday() {
+  return state.lastPlanDate === todayStamp() && state.todayPlan;
+}
+
+function renderToday() {
+  if (!state.goalWake) return;
+
+  if (!hasPlanForToday()) {
+    document.getElementById('today-log').style.display = 'block';
+    document.getElementById('today-plan').style.display = 'none';
+    const eyebrow = state.log.length === 0 ? 'Night 1 · Begin' : `Night ${state.log.length + 1}`;
+    document.getElementById('today-eyebrow').textContent = `${eyebrow} · ${todayShort()}`;
+    return;
+  }
+
+  document.getElementById('today-log').style.display = 'none';
+  document.getElementById('today-plan').style.display = 'block';
+
+  const p = state.todayPlan;
+  document.getElementById('plan-eyebrow').textContent =
+    `Night ${state.log.length} · ${todayDisplay()}`;
+
+  // Headline
+  document.getElementById('plan-headline').innerHTML =
+    `Tonight, asleep by <em>${fmt(p.recommendedBed)}</em>.`;
+
+  // Subtitle — "X earlier than yesterday"
+  const lastBedM = (tToMin(p.lastWoke) - state.sleepMins + MIN_PER_DAY) % MIN_PER_DAY;
+  const recBedM = tToMin(p.recommendedBed);
+  let shiftMsg;
+  if (p.shiftThisNight === 0) {
+    shiftMsg = '<strong>You\'ve reached your goal</strong>';
+  } else {
+    shiftMsg = `That's <strong>${fmtDur(p.shiftThisNight)} earlier</strong> than last night`;
+  }
+  document.getElementById('plan-sub').innerHTML =
+    `Wake at ${fmt(p.recommendedWake)}. ${shiftMsg}. Light tomorrow morning does most of the work.`;
+
+  // Hero block — Now message + tonight/wake values
+  renderNow();
+
+  document.getElementById('hero-bed').textContent = fmt(p.recommendedBed);
+  document.getElementById('hero-wake').textContent = fmt(p.recommendedWake);
+
+  // Energy curve
+  renderEnergyCurve(p);
+  // Protocol list
+  renderProtocol(p);
+}
+
+/* ── "Right Now" status ───────────────────────── */
+function renderNow() {
+  const p = state.todayPlan;
+  if (!p) return;
+  const now = new Date();
+  const nowM = now.getHours() * 60 + now.getMinutes();
+
+  // Find what's "current" — the action whose time window we're in
+  const findCurrentAction = () => {
+    const wokeM = tToMin(p.lastWoke);
+    const minsFromWake = m => (m - wokeM + MIN_PER_DAY) % MIN_PER_DAY;
+    const nowFromWake = minsFromWake(nowM);
+    // Find last action before now, in order
+    const sorted = [...p.actions].sort((a,b) => minsFromWake(a.time) - minsFromWake(b.time));
+    let current = null;
+    for (const a of sorted) {
+      if (minsFromWake(a.time) <= nowFromWake) current = a;
+      else break;
+    }
+    // Next upcoming
+    const next = sorted.find(a => minsFromWake(a.time) > nowFromWake);
+    return { current, next, sorted };
+  };
+
+  const { current, next } = findCurrentAction();
+  const bedM = tToMin(p.recommendedBed);
+  const wakeM = tToMin(p.recommendedWake);
+
+  // Hero "Now" message
+  let nowMsg = 'Steady. The next checkpoint is on its way.';
+  let nowSub = next ? `Next: ${next.action.toLowerCase()} at ${fmt(next.timeStr)}.` : '';
+
+  if (current) {
+    nowMsg = current.action;
+    nowSub = current.note;
+  }
+
+  document.getElementById('now-eyebrow').textContent =
+    `RIGHT NOW · ${fmt(minToT(nowM))}`;
+  document.getElementById('now-msg').textContent = nowMsg;
+  document.getElementById('now-sub').textContent = nowSub;
+
+  // Bed countdown
+  const minsToBed = (bedM - nowM + MIN_PER_DAY) % MIN_PER_DAY;
+  document.getElementById('hero-bed-in').textContent = fmtUntil(minsToBed);
+  const minsToWake = (wakeM - nowM + MIN_PER_DAY) % MIN_PER_DAY;
+  document.getElementById('hero-wake-aux').textContent = fmtUntil(minsToWake);
+}
+
+/* ── Energy curve ─────────────────────────────── */
+function renderEnergyCurve(plan) {
+  const svg = document.getElementById('energy-svg');
+  const W = 540, H = 200;
+  const pL = 32, pR = 16, pT = 18, pB = 28;
+  const gW = W - pL - pR, gH = H - pT - pB;
+  const HOURS = 17; // hours since wake to show
+
+  const wokeM = tToMin(plan.lastWoke);
+  const x = h => pL + (h / HOURS) * gW;
+  const y = e => pT + gH - (e / 100) * gH;
+
+  // Science-backed energy points (hours since wake → energy 0-100)
+  const pts = [
+    [0, 28], [0.5, 35], [1, 45], [1.5, 58], [2, 72], [2.5, 82], [3, 89], [3.5, 93],
+    [4, 94], [4.5, 92], [5, 88], [5.5, 82], [6, 73], [6.5, 62], [7, 52], [7.5, 46],
+    [8, 48], [8.5, 56], [9, 67], [9.5, 75], [10, 80], [10.5, 81], [11, 77], [11.5, 70],
+    [12, 60], [12.5, 50], [13, 40], [13.5, 32], [14, 24], [14.5, 18], [15, 13], [15.5, 9],
+    [16, 7], [17, 5]
+  ];
+
+  const coords = pts.map(([h, e]) => [x(h), y(e)]);
+
+  // Smooth bezier path
+  let pathD = `M ${coords[0][0]} ${coords[0][1]}`;
+  for (let i = 1; i < coords.length; i++) {
+    const p = coords[i-1], c = coords[i];
+    const cx = (p[0] + c[0]) / 2;
+    pathD += ` C ${cx} ${p[1]}, ${cx} ${c[1]}, ${c[0]} ${c[1]}`;
+  }
+  const last = coords[coords.length - 1];
+  const fillD = pathD + ` L ${last[0]} ${pT + gH} L ${coords[0][0]} ${pT + gH} Z`;
+
+  // Current time marker
+  const now = new Date();
+  const nowM = now.getHours() * 60 + now.getMinutes();
+  const hoursAwake = ((nowM - wokeM + MIN_PER_DAY) % MIN_PER_DAY) / 60;
+  const showNow = hoursAwake < HOURS;
+  const nowX = x(Math.min(hoursAwake, HOURS));
+
+  // Current energy
+  let currentEnergy = 50;
+  if (showNow) {
+    const closest = pts.reduce((a, b) => Math.abs(b[0] - hoursAwake) < Math.abs(a[0] - hoursAwake) ? b : a);
+    currentEnergy = closest[1];
+  }
+
+  // X axis labels every 3hr
+  const xLabels = [];
+  for (let h = 0; h <= HOURS; h += 3) {
+    const lblM = (wokeM + h * 60) % MIN_PER_DAY;
+    const lbl = fmt(minToT(lblM)).replace(':00', '');
+    xLabels.push({ x: x(h), label: lbl });
+  }
+
+  // Phases
+  const phases = [
+    { h: 0.7, name: 'Groggy', color: '#5e616e' },
+    { h: 3.5, name: 'Peak focus', color: '#8ba884' },
+    { h: 7.3, name: 'Dip', color: '#d4a574' },
+    { h: 10.3, name: 'Second wind', color: '#7ba3c4' },
+    { h: 13.5, name: 'Wind down', color: '#9b7eb8' },
+    { h: 15.5, name: 'Melatonin', color: '#9b7eb8' },
+  ];
+
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="curve-grad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#d4a574" stop-opacity="0.35"/>
+        <stop offset="50%" stop-color="#7ba3c4" stop-opacity="0.12"/>
+        <stop offset="100%" stop-color="#7ba3c4" stop-opacity="0.02"/>
+      </linearGradient>
+      <linearGradient id="curve-stroke" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#d4a574"/>
+        <stop offset="50%" stop-color="#e8c578"/>
+        <stop offset="100%" stop-color="#9b7eb8"/>
+      </linearGradient>
+    </defs>
+    ${[25, 50, 75].map(e =>
+      `<line x1="${pL}" y1="${y(e)}" x2="${pL + gW}" y2="${y(e)}" stroke="#1b1e26" stroke-width="1" stroke-dasharray="2 4"/>`
+    ).join('')}
+    <path d="${fillD}" fill="url(#curve-grad)"/>
+    <path d="${pathD}" fill="none" stroke="url(#curve-stroke)" stroke-width="2.25" stroke-linecap="round"/>
+    ${showNow ? `
+      <line x1="${nowX}" y1="${pT}" x2="${nowX}" y2="${pT + gH}" stroke="#e8c578" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
+      <circle cx="${nowX}" cy="${y(currentEnergy)}" r="5" fill="#e8c578" stroke="#0a0b0e" stroke-width="2"/>
+    ` : ''}
+    <line x1="${pL}" y1="${pT + gH}" x2="${pL + gW}" y2="${pT + gH}" stroke="#2d3240" stroke-width="1"/>
+    ${[25, 50, 75, 100].map(e =>
+      `<text x="${pL - 6}" y="${y(e) + 3}" fill="#3d404b" font-size="9" text-anchor="end" font-family="Geist Mono, monospace">${e}</text>`
+    ).join('')}
+    ${xLabels.map(l =>
+      `<text x="${l.x}" y="${pT + gH + 16}" fill="#5e616e" font-size="9.5" text-anchor="middle" font-family="Geist Mono, monospace">${l.label}</text>`
+    ).join('')}
+    ${phases.filter(p => p.h < HOURS - 1).map(p => {
+      const px = x(p.h);
+      const closest = pts.reduce((a, b) => Math.abs(b[0] - p.h) < Math.abs(a[0] - p.h) ? b : a);
+      const py = Math.max(pT + 11, y(closest[1]) - 12);
+      return `<text x="${px}" y="${py}" fill="${p.color}" font-size="9" text-anchor="middle" font-family="Geist Mono, monospace" font-weight="500" letter-spacing="0.5">${p.name.toUpperCase()}</text>`;
+    }).join('')}
+  `;
+
+  // Now indicator label
+  if (showNow) {
+    const phase = phases.slice().reverse().find(p => hoursAwake >= p.h) || phases[0];
+    document.getElementById('energy-now-lbl').textContent =
+      `${Math.round(currentEnergy)}% · ${phase.name.toLowerCase()}`;
+  } else {
+    document.getElementById('energy-now-lbl').textContent = 'Tomorrow\'s curve';
+  }
+
+  // Legend
+  document.getElementById('energy-legend').innerHTML = phases.map(p =>
+    `<span class="energy-legend-item"><span class="energy-legend-dot" style="background:${p.color}"></span>${p.name}</span>`
+  ).join('');
+}
+
+/* ── Protocol timeline ────────────────────────── */
+function renderProtocol(plan) {
+  const now = new Date();
+  const nowM = now.getHours() * 60 + now.getMinutes();
+  const wokeM = tToMin(plan.lastWoke);
+  const minsFromWake = m => (m - wokeM + MIN_PER_DAY) % MIN_PER_DAY;
+  const nowFromWake = minsFromWake(nowM);
+
+  // Figure out which action is "current"
+  const sorted = [...plan.actions];
+  let currentKey = null;
+  for (let i = 0; i < sorted.length; i++) {
+    if (minsFromWake(sorted[i].time) <= nowFromWake) currentKey = sorted[i].key;
+  }
+
+  const list = document.getElementById('protocol-list');
+  list.innerHTML = sorted.map(a => {
+    const isPast = minsFromWake(a.time) < nowFromWake && a.key !== currentKey;
+    const isCurrent = a.key === currentKey;
+    const cls = isCurrent ? 'current' : (isPast ? 'past' : '');
+    return `
+      <div class="protocol-item ${cls}">
+        <div class="protocol-time">${fmt(a.timeStr)}</div>
+        <div class="protocol-body">
+          <div class="protocol-dot ${a.dot}"></div>
+          <div class="protocol-action">${a.action}</div>
+          <div class="protocol-note">${a.note}</div>
+        </div>
+        <div class="protocol-tag">${a.tag}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ── Trajectory screen ────────────────────────── */
+function renderTrajectory() {
+  if (!state.goalWake) return;
+
+  const baseline = state.startBaseline?.woke || state.log[state.log.length - 1]?.woke || '10:00';
+  const forecast = generateForecast(baseline);
+  const nightsLogged = state.log.length;
+
+  // Headline
+  const totalDays = forecast.length;
+  const totalShift = (() => {
+    const d = timeDiff(tToMin(baseline), tToMin(state.goalWake));
+    return d.offset;
+  })();
+
+  const remaining = Math.max(0, forecast.length - 1 - nightsLogged);
+  document.getElementById('traj-headline').innerHTML =
+    nightsLogged === 0
+      ? `Plan: <em>${forecast.length - 1 - 2} nights</em> to goal`
+      : (remaining === 0
+          ? `You\'re <em>here</em>.`
+          : `<em>${remaining}</em> night${remaining===1?'':'s'} to goal at this pace`);
+
+  document.getElementById('traj-status').textContent =
+    `${fmtDur(totalShift)} shift · ${state.shiftMin} min/night`;
+
+  document.getElementById('traj-sub').innerHTML =
+    nightsLogged === 0
+      ? `Drift will gradually pull your wake time earlier — <strong>${state.shiftMin} min per night</strong> — until you arrive at your goal of <strong>${fmt(state.goalWake)}</strong>.`
+      : `You're <strong>${nightsLogged}</strong> night${nightsLogged === 1 ? '' : 's'} in. Stay consistent — the wake time is the part that matters.`;
+
+  drawTrajectory(forecast, nightsLogged);
+  renderDayList(forecast, nightsLogged);
+}
+
+function drawTrajectory(forecast, completed) {
+  const svg = document.getElementById('traj-svg');
+  const W = 540, H = 220;
+  const pL = 60, pR = 24, pT = 30, pB = 36;
+  const gW = W - pL - pR, gH = H - pT - pB;
+
+  // Y axis: wake times (we'll use min-since-midnight, but need to handle wrap)
+  // For simplicity, find min and max wakeM and plot
+  const wakeMs = forecast.map(d => d.wakeM);
+  let yMin = Math.min(...wakeMs);
+  let yMax = Math.max(...wakeMs);
+  // If wake spans midnight (e.g., from 11pm to 7am, which would be 1380 to 420),
+  // we need to detect and adjust. For typical use (advance to 7-8am), this shouldn't happen.
+  // Pad
+  const span = Math.max(60, yMax - yMin);
+  yMin -= span * 0.15;
+  yMax += span * 0.15;
+
+  const x = i => pL + (i / Math.max(1, forecast.length - 1)) * gW;
+  const y = m => pT + gH - ((m - yMin) / (yMax - yMin)) * gH;
+
+  // Goal line
+  const goalY = y(tToMin(state.goalWake));
+
+  // Build line
+  const pts = forecast.map((d, i) => [x(i), y(d.wakeM)]);
+
+  // Smooth line
+  let pathD = `M ${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i-1], c = pts[i];
+    const cx = (p[0] + c[0]) / 2;
+    pathD += ` C ${cx} ${p[1]}, ${cx} ${c[1]}, ${c[0]} ${c[1]}`;
+  }
+
+  // Completed portion
+  const completedIdx = Math.min(completed, pts.length - 1);
+  let completedD = '';
+  if (completedIdx > 0) {
+    completedD = `M ${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i <= completedIdx; i++) {
+      const p = pts[i-1], c = pts[i];
+      const cx = (p[0] + c[0]) / 2;
+      completedD += ` C ${cx} ${p[1]}, ${cx} ${c[1]}, ${c[0]} ${c[1]}`;
+    }
+  }
+
+  // Y axis labels — 4 ticks based on range
+  const yLabels = [];
+  for (let i = 0; i <= 3; i++) {
+    const m = yMin + ((yMax - yMin) / 3) * i;
+    yLabels.push({ y: y(m), label: fmt(minToT(m)).replace(':00', '') });
+  }
+
+  // X axis labels — day numbers
+  const xLabels = forecast.map((d, i) => ({ x: x(i), label: i === 0 ? 'Start' : `D${i+1}` }))
+    .filter((_, i) => i === 0 || i === forecast.length - 1 || i % Math.max(1, Math.floor(forecast.length / 5)) === 0);
+
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="traj-stroke" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#d4a574"/>
+        <stop offset="100%" stop-color="#8ba884"/>
+      </linearGradient>
+    </defs>
+    ${yLabels.map(l =>
+      `<line x1="${pL}" y1="${l.y}" x2="${pL + gW}" y2="${l.y}" stroke="#1b1e26" stroke-width="1"/>
+       <text x="${pL - 8}" y="${l.y + 3}" fill="#3d404b" font-size="10" font-family="Geist Mono, monospace" text-anchor="end">${l.label}</text>`
+    ).join('')}
+    <line x1="${pL}" y1="${goalY}" x2="${pL + gW}" y2="${goalY}" stroke="#8ba884" stroke-width="1.25" stroke-dasharray="4 4" opacity="0.6"/>
+    <text x="${pL + gW + 4}" y="${goalY - 6}" fill="#8ba884" font-size="9" font-family="Geist Mono, monospace">GOAL</text>
+
+    <path d="${pathD}" fill="none" stroke="#3d404b" stroke-width="1.5" stroke-dasharray="4 4"/>
+    ${completedD ? `<path d="${completedD}" fill="none" stroke="url(#traj-stroke)" stroke-width="2.5" stroke-linecap="round"/>` : ''}
+
+    ${pts.map((p, i) => {
+      const isReached = forecast[i].reached;
+      const isCompleted = i <= completedIdx;
+      const isToday = i === completedIdx;
+      const r = isToday ? 5 : 3.5;
+      let fill = '#3d404b';
+      if (isCompleted) fill = '#d4a574';
+      if (isReached && i === forecast.length - 1) fill = '#8ba884';
+      if (isToday) fill = '#e8c578';
+      return `<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${fill}" stroke="#0a0b0e" stroke-width="${isToday ? 2.5 : 1.5}"/>${
+        isToday ? `<text x="${p[0]}" y="${p[1] - 12}" fill="#e8c578" font-size="9" text-anchor="middle" font-family="Geist Mono, monospace">NOW</text>` : ''
+      }`;
+    }).join('')}
+
+    ${xLabels.map(l =>
+      `<text x="${l.x}" y="${pT + gH + 18}" fill="#5e616e" font-size="9.5" text-anchor="middle" font-family="Geist Mono, monospace">${l.label}</text>`
+    ).join('')}
+  `;
+}
+
+function renderDayList(forecast, completed) {
+  const list = document.getElementById('day-list');
+  list.innerHTML = forecast.map((d, i) => {
+    const isToday = i === completed;
+    const isPast = i < completed;
+    const isGoal = d.reached && !d.maintain && i === forecast.length - 3;
+    const tag = i === 0 ? 'BASELINE' :
+                d.maintain ? 'MAINTAIN' :
+                isGoal ? 'GOAL' :
+                isToday ? 'TONIGHT' :
+                isPast ? 'DONE' : `D${i+1}`;
+    return `
+      <div class="day-row ${isToday ? 'is-today' : ''} ${isGoal ? 'is-goal' : ''}">
+        <div class="day-num">${tag}<strong>${i === 0 ? '—' : `+${i}`}</strong></div>
+        <div class="day-bedtime">
+          <span class="day-cell-lbl">Bed</span>
+          <span class="day-cell-val">${fmt(d.bed)}</span>
+        </div>
+        <div class="day-waketime">
+          <span class="day-cell-lbl">Wake</span>
+          <span class="day-cell-val">${fmt(d.wake)}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ── Log section ──────────────────────────────── */
+function renderLog() {
+  const logs = state.log;
+  document.getElementById('stat-nights').textContent = logs.length;
+
+  if (!logs.length) {
+    document.getElementById('stat-avg').textContent = '—';
+    document.getElementById('stat-debt').textContent = '0h';
+    document.getElementById('log-list').innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">○</div>
+        Once you log a few nights, your sleep history and debt will appear here.
+      </div>`;
+    return;
+  }
+
+  const totalSleep = logs.reduce((s, l) => s + l.duration, 0);
+  const avg = totalSleep / logs.length;
+  document.getElementById('stat-avg').textContent = fmtDur(avg);
+
+  const debt = logs.reduce((s, l) => s + (state.sleepMins - l.duration), 0);
+  const debtEl = document.getElementById('stat-debt');
+  debtEl.textContent = debt > 0 ? '-' + fmtDur(debt) : '+' + fmtDur(Math.abs(debt));
+  debtEl.style.color = debt > 120 ? 'var(--ember)' : debt < -30 ? 'var(--sage)' : 'var(--text)';
+
+  document.getElementById('log-list').innerHTML = [...logs].reverse().map(l => {
+    const pillCls = l.duration >= state.sleepMins - 30 ? 'pill-sage' :
+                    l.duration < state.sleepMins - 90 ? 'pill-ember' : 'pill-muted';
+    const diff = l.duration - state.sleepMins;
+    const pillTxt = diff >= 0 ? `+${fmtDur(diff)}` : fmtDur(diff);
+    return `
+      <div class="log-item">
+        <div>
+          <div class="log-date">${l.dateDisplay || l.date}</div>
+          <div class="log-time">${fmt(l.fell)} → ${fmt(l.woke)}</div>
+          <div class="log-dur">${fmtDur(l.duration)} slept</div>
+        </div>
+        <span class="log-pill ${pillCls}">${pillTxt}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderWhy() {
+  // Static — nothing to render
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ACTIONS
+   ═══════════════════════════════════════════════════════════ */
+
+function submitLog() {
+  const fell = document.getElementById('log-fell').value;
+  const woke = document.getElementById('log-woke').value;
+  if (!fell || !woke) return toast('Enter both times');
+  if (fell === woke) return toast('Times can\'t match');
+
+  const duration = sleepDuration(fell, woke);
+  if (duration < 60) return toast('Sleep too short — check times');
+
+  // Save baseline on first log
+  if (!state.startBaseline) {
+    state.startBaseline = { fell, woke };
+  }
+
+  const plan = generatePlan(fell, woke);
+  state.todayPlan = plan;
+  state.lastPlanDate = todayStamp();
+
+  // Append or replace today's log entry
+  const today = todayStamp();
+  state.log = state.log.filter(l => l.date !== today);
+  state.log.push({
+    date: today,
+    dateDisplay: todayShort(),
+    fell,
+    woke,
+    duration,
+    recommendedWake: plan.recommendedWake,
+    recommendedBed: plan.recommendedBed,
+  });
+
+  save();
+  renderToday();
+  renderTrajectory();
+  renderLog();
+  toast('Today\'s plan ready');
+}
+
+function reLog() {
+  state.todayPlan = null;
+  state.lastPlanDate = null;
+  save();
+  renderToday();
+}
+
+function resetAll() {
+  if (!confirm('Clear all data and start over?')) return;
+  state = defaultState();
+  save();
+  currentTab = 'today';
+  routeScreen();
+  renderTrajectory();
+  renderLog();
+  toast('Cleared');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   TOAST
+   ═══════════════════════════════════════════════════════════ */
+let toastTimer = null;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   BINDINGS
+   ═══════════════════════════════════════════════════════════ */
+function bindTabs() {
+  document.querySelectorAll('.tab').forEach(t => {
+    t.addEventListener('click', () => switchTab(t.dataset.tab));
+  });
+}
+
+function bindActions() {
+  document.getElementById('log-submit').addEventListener('click', submitLog);
+  document.getElementById('re-log-btn').addEventListener('click', reLog);
+  document.getElementById('reset-all-btn').addEventListener('click', resetAll);
+}
+
+/* Live update of "now" indicators every minute */
+function startTickers() {
+  if (nowTimer) clearInterval(nowTimer);
+  nowTimer = setInterval(() => {
+    if (state.todayPlan && currentTab === 'today') {
+      renderNow();
+      renderEnergyCurve(state.todayPlan);
+      renderProtocol(state.todayPlan);
+    }
+  }, 60_000);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   INIT
+   ═══════════════════════════════════════════════════════════ */
+load();
+bindSetup();
+bindTabs();
+bindActions();
+renderAll();
+startTickers();
+
+</script>
+
+</body>
+</html>
